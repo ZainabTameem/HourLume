@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -12,6 +13,26 @@ export default function AddShiftForm() {
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Allowed shift date range
+  const today = new Date();
+
+  const minDate = new Date(today);
+  minDate.setFullYear(today.getFullYear() - 2);
+
+  const maxDate = new Date(today);
+  maxDate.setFullYear(today.getFullYear() + 1);
+
+  const formatDate = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+  };
+
+  const minAllowedDate = formatDate(minDate);
+  const maxAllowedDate = formatDate(maxDate);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -22,7 +43,15 @@ export default function AddShiftForm() {
       return alert("Please fill out all required fields.");
     }
 
+    // Validate allowed date range
+    if (date < minAllowedDate || date > maxAllowedDate) {
+      return alert(
+        `Please select a date between ${minAllowedDate} and ${maxAllowedDate}.`
+      );
+    }
+
     const cross = crossMidnight.trim().toLowerCase();
+
     if (cross !== "yes" && cross !== "no") {
       return alert('Please enter "yes" or "no" for crossing midnight.');
     }
@@ -95,6 +124,8 @@ export default function AddShiftForm() {
             <input
               type="date"
               value={date}
+              min={minAllowedDate}
+              max={maxAllowedDate}
               onChange={(e) => setDate(e.target.value)}
               required
               className="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-[#0E4C58] focus:outline-none"

@@ -1,21 +1,26 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { auth, db } from "../../lib/firebase";
 import { collection, onSnapshot, doc, getDoc } from "firebase/firestore";
 
+const parseLocalDate = (str) => {
+  const [y, m, d] = str.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+const getMinutes = (timeStr) => {
+  if (!timeStr || !timeStr.includes(":")) return 0;
+  const [h, m] = timeStr.split(":").map(Number);
+  return h * 60 + m;
+};
 
 export default function EstimatedEarningsForm() {
   const [hourlyWage, setHourlyWage] = useState(0);
   const [overtimeWage, setOvertimeWage] = useState(0);
   const [shifts, setShifts] = useState([]);
-  const [weeks, setWeeks] = useState([]);
   const [expandedWeek, setExpandedWeek] = useState(null);
-  const parseLocalDate = (str) => {
-    const [y, m, d] = str.split("-").map(Number);
-    return new Date(y, m - 1, d);
-  };
-
 
   useEffect(() => {
     const user = auth.currentUser;
@@ -49,19 +54,18 @@ export default function EstimatedEarningsForm() {
     return () => unsubscribe();
   }, []);
 
-  const getMinutes = (timeStr) => {
-    if (!timeStr || !timeStr.includes(":")) return 0;
-    const [h, m] = timeStr.split(":").map(Number);
-    return h * 60 + m;
-  };
-
-  useEffect(() => {
-    if (shifts.length === 0) return;
+  const weeks = useMemo(() => {
+    if (shifts.length === 0) return [];
 
     const grouped = {};
 
     shifts.forEach((shift) => {
+      if (!shift.date || typeof shift.date !== "string") return;
+
       const date = parseLocalDate(shift.date);
+
+      if (isNaN(date.getTime())) return;
+
       const day = date.getDay();
 
       const monday = new Date(date);
@@ -76,6 +80,7 @@ export default function EstimatedEarningsForm() {
       const endM = getMinutes(shift.end);
 
       let diff = endM - startM;
+
       if (diff < 0) diff += 24 * 60;
 
       const hours = diff / 60;
@@ -88,6 +93,7 @@ export default function EstimatedEarningsForm() {
           regular: 0,
           overtime: 0,
           weekLabel,
+          weekStart: monday.getTime(),
         };
       }
 
@@ -95,10 +101,8 @@ export default function EstimatedEarningsForm() {
       grouped[weekLabel].overtime += overtime;
     });
 
-    setWeeks(
-      Object.values(grouped).sort(
-        (a, b) => new Date(a.weekLabel.split(" – ")[0]) - new Date(b.weekLabel.split(" – ")[0])
-      )
+    return Object.values(grouped).sort(
+      (a, b) => a.weekStart - b.weekStart
     );
   }, [shifts]);
 
@@ -112,20 +116,29 @@ export default function EstimatedEarningsForm() {
         <p className="text-gray-500">No shifts recorded yet.</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 ">
-          {weeks.map((week, index) => {
-            const weekKey = `week-${index}`;
+          {weeks.map((week) => {
+            const weekKey = week.weekStart;
             const regularPay = week.regular * hourlyWage;
             const overtimePay = week.overtime * overtimeWage;
             const total = regularPay + overtimePay;
 
             return (
               <div
-                key={index}
+                key={weekKey}
                 className="bg-[#F1FAF8] p-5 rounded-xl shadow-md border  dark:bg-gray-500 dark:border-gray-500"
               >
-                <h3 className="font-semibold text-lg mb-2">{week.weekLabel}</h3>
-                <p>Regular Hours: <strong>{week.regular.toFixed(1)}</strong></p>
-                <p>Overtime Hours: <strong>{week.overtime.toFixed(1)}</strong></p>
+                <h3 className="font-semibold text-lg mb-2">
+                  {week.weekLabel}
+                </h3>
+
+                <p>
+                  Regular Hours: <strong>{week.regular.toFixed(1)}</strong>
+                </p>
+
+                <p>
+                  Overtime Hours: <strong>{week.overtime.toFixed(1)}</strong>
+                </p>
+
                 <button
                   onClick={() =>
                     setExpandedWeek(expandedWeek === weekKey ? null : weekKey)
@@ -136,17 +149,21 @@ export default function EstimatedEarningsForm() {
                     ? "Hide Earnings"
                     : "Calculate Earnings"}
                 </button>
+
                 {expandedWeek === weekKey && (
                   <div className="mt-4 bg-white p-4 rounded-lg border dark:bg-gray-800 dark:border-gray-800">
                     <p>
                       Regular: {week.regular.toFixed(1)} × ${hourlyWage} =
                       <strong> ${regularPay.toFixed(2)}</strong>
                     </p>
+
                     <p>
                       Overtime: {week.overtime.toFixed(1)} × ${overtimeWage} =
                       <strong> ${overtimePay.toFixed(2)}</strong>
                     </p>
+
                     <hr className="my-2" />
+
                     <p className="text-lg font-bold">
                       Total: ${total.toFixed(2)}
                     </p>

@@ -1,7 +1,13 @@
+
 "use client";
 
 import { useState } from "react";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import {
+  signInWithEmailAndPassword,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+} from "firebase/auth";
 import { auth } from "../../lib/firebase";
 import Input from "../../components/Input";
 import { RoundedFilledButton } from "../../components/Buttons";
@@ -12,6 +18,9 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Remember Me
+  const [rememberMe, setRememberMe] = useState(false);
 
   const router = useRouter();
 
@@ -25,7 +34,17 @@ export default function LoginPage() {
 
     try {
       setLoading(true);
+
+      // Set authentication persistence
+      await setPersistence(
+        auth,
+        rememberMe
+          ? browserLocalPersistence
+          : browserSessionPersistence
+      );
+
       await signInWithEmailAndPassword(auth, email, password);
+
       router.push("/view");
     } catch (err) {
       let message = "Something went wrong. Please try again.";
@@ -52,7 +71,9 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-gray-100 mt-15 flex flex-col items-center dark:bg-gray-700">
       <div className="bg-white dark:bg-gray-800 mt-16 w-full max-w-md rounded-xl shadow-md p-8 dark:text-white mb-6">
-        <h2 className="text-center text-xl font-semibold mb-6">Sign in</h2>
+        <h2 className="text-center text-xl font-semibold mb-6">
+          Sign in
+        </h2>
 
         <form onSubmit={handleSubmit} className="space-y-5 dark:text-white">
           <Input
@@ -69,6 +90,17 @@ export default function LoginPage() {
             required
           />
 
+          {/* Remember Me checkbox */}
+          <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="h-4 w-4 self-center accent-teal-700 cursor-pointer"
+            />
+            <span>Remember me</span>
+          </label>
+
           <div className="flex justify-center mt-4">
             <RoundedFilledButton
               type="submit"
@@ -81,7 +113,9 @@ export default function LoginPage() {
 
         <div className="flex items-center my-6">
           <div className="flex-grow h-px bg-gray-300" />
-          <span className="px-4 text-sm text-gray-500 dark:text-white">OR</span>
+          <span className="px-4 text-sm text-gray-500 dark:text-white">
+            OR
+          </span>
           <div className="flex-grow h-px bg-gray-300" />
         </div>
 
